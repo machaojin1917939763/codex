@@ -22,14 +22,15 @@ def test_assert_complete_oauth_callback_accepts_complete_payload():
     })
 
 
-def test_assert_complete_oauth_callback_rejects_partial_payload():
-    with pytest.raises(RuntimeError, match="完整 OAuth callback"):
-        _assert_complete_oauth_callback({
-            "account_id": "acct_123",
-            "access_token": "at_123",
-            "refresh_token": "",
-            "id_token": "",
-        })
+def test_assert_complete_oauth_callback_accepts_email_password_without_tokens():
+    _assert_complete_oauth_callback({
+        "email": "user@example.com",
+        "password": "Secret123!",
+        "account_id": "",
+        "access_token": "",
+        "refresh_token": "",
+        "id_token": "",
+    })
 
 
 def test_generate_chatgpt_registration_password_meets_openai_strength_requirements():
@@ -47,7 +48,7 @@ def test_chatgpt_platform_preserves_user_supplied_password():
     assert platform._prepare_registration_password("Secret123!") == "Secret123!"
 
 
-def test_protocol_mailbox_mapper_rejects_partial_oauth_result():
+def test_protocol_mailbox_mapper_keeps_email_password_without_tokens():
     platform = object.__new__(ChatGPTPlatform)
     platform.mailbox = None
     platform.config = RegisterConfig()
@@ -56,19 +57,24 @@ def test_protocol_mailbox_mapper_rejects_partial_oauth_result():
     result = SimpleNamespace(
         email="user@example.com",
         password="Secret123!",
-        account_id="acct_123",
-        access_token="at_123",
+        account_id="",
+        access_token="",
         refresh_token="",
         id_token="",
-        session_token="sess_123",
+        session_token="",
         workspace_id="",
     )
 
-    with pytest.raises(RuntimeError, match="完整 OAuth callback"):
-        adapter.result_mapper(ctx, result)
+    mapped = adapter.result_mapper(ctx, result)
+
+    assert mapped.email == "user@example.com"
+    assert mapped.password == "Secret123!"
+    assert mapped.user_id == ""
+    assert mapped.token == ""
+    assert mapped.extra["access_token"] == ""
 
 
-def test_browser_register_run_rejects_session_fallback(monkeypatch):
+def test_browser_register_run_keeps_email_password_when_oauth_fallback_missing(monkeypatch):
     class FakePage:
         def __init__(self):
             self.url = "about:blank"
@@ -102,5 +108,19 @@ def test_browser_register_run_rejects_session_fallback(monkeypatch):
         log_fn=lambda message: None,
     )
 
-    with pytest.raises(RuntimeError, match="已拒绝回退"):
-        worker.run(email="user@example.com", password="Secret123!")
+    result = worker.run(email="user@example.com", password="Secret123!")
+
+    assert result["email"] == "user@example.com"
+    assert result["password"] == "Secret123!"
+    assert result["account_id"] == ""
+    assert result["access_token"] == ""
+    assert result["refresh_token"] == ""
+    assert result["id_token"] == ""
+
+
+def test_phone_input_match_accepts_formatted_local_number():
+    assert browser_register_module._phone_input_matches_value("(555) 123-4567", "5551234567")
+
+
+def test_phone_input_match_accepts_country_prefixed_number():
+    assert browser_register_module._phone_input_matches_value("+1 (555) 123-4567", "5551234567")

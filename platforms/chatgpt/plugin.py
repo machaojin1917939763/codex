@@ -14,13 +14,11 @@ def _result_text(result, key: str) -> str:
 
 
 def _assert_complete_oauth_callback(result) -> None:
-    # NextAuth 流程只返回 account_id + access_token (+ session_token)
-    # 传统 Codex CLI 流程返回全部 4 个字段
-    required = ("account_id", "access_token")
-    missing = [key for key in required if not _result_text(result, key)]
-    if missing:
+    has_oauth_tokens = bool(_result_text(result, "account_id") and _result_text(result, "access_token"))
+    has_login_credentials = bool(_result_text(result, "email") and _result_text(result, "password"))
+    if not has_oauth_tokens and not has_login_credentials:
         raise RuntimeError(
-            "ChatGPT 注册未完成完整 OAuth callback，缺少: " + ", ".join(missing)
+            "ChatGPT 注册结果缺少可保存凭据: email/password 或 account_id/access_token"
         )
 
 

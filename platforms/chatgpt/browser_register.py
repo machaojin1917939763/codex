@@ -202,6 +202,23 @@ def _parse_phone_country_and_local(phone_number: str) -> tuple[str, str, str]:
     return "", num, ""
 
 
+def _phone_input_matches_value(actual: str, expected: str) -> bool:
+    """Return True when a formatted phone input contains the intended digits."""
+    actual_text = str(actual or "").strip()
+    expected_text = str(expected or "").strip()
+    if not expected_text:
+        return False
+    if actual_text == expected_text:
+        return True
+    compact_actual = re.sub(r"[\s-]+", "", actual_text)
+    compact_expected = re.sub(r"[\s-]+", "", expected_text)
+    if compact_expected and compact_expected in compact_actual:
+        return True
+    actual_digits = re.sub(r"\D+", "", actual_text)
+    expected_digits = re.sub(r"\D+", "", expected_text)
+    return bool(expected_digits and expected_digits in actual_digits)
+
+
 def _select_phone_country_ui(page, dial_code: str, country_name: str, log) -> bool:
     """在 add-phone 页面的国家下拉框中选择对应国家。
 
@@ -2189,8 +2206,8 @@ def _do_add_phone_attempt(
                     "(sel) => { const el = document.querySelector(sel); return el ? el.value : ''; }",
                     phone_input_sel,
                 ) or "")
-                # 如果 input 值包含我们的号码（可能前面有 +56 之类的前缀），认为成功
-                if fill_value and fill_value in actual_val.replace(" ", "").replace("-", ""):
+                # 如果 input 值包含我们的号码（可能前面有 +56、空格、括号等格式化），认为成功
+                if _phone_input_matches_value(actual_val, fill_value):
                     filled = True
                     log(f"  手机号已填写(含前缀): {actual_val[:12]}...")
             except Exception:
@@ -2214,8 +2231,7 @@ def _do_add_phone_attempt(
                     "(sel) => { const el = document.querySelector(sel); return el ? el.value : ''; }",
                     phone_input_sel,
                 )
-                actual_clean = str(actual or "").replace(" ", "").replace("-", "")
-                if fill_value in actual_clean:
+                if _phone_input_matches_value(str(actual or ""), fill_value):
                     filled = True
                     log(f"  keyboard fallback 成功: {str(actual or '')[:12]}...")
             except Exception as e:
@@ -2238,7 +2254,10 @@ def _do_add_phone_attempt(
                       const nativeEvent = new Event('input', { bubbles: true });
                       Object.defineProperty(nativeEvent, 'target', { writable: false, value: input });
                       input.dispatchEvent(nativeEvent);
-                      return input.value.includes(value);
+                      const actualDigits = String(input.value || '').replace(/\\D+/g, '');
+                      const expectedDigits = String(value || '').replace(/\\D+/g, '');
+                      return String(input.value || '').includes(value)
+                        || (expectedDigits && actualDigits.includes(expectedDigits));
                     }
                     """,
                     {"selector": phone_input_sel, "value": fill_value},
@@ -3886,7 +3905,19 @@ class ChatGPTBrowserRegister:
                 "cookies": "", "profile": {},
             }
 
-        raise RuntimeError("ChatGPT 注册未完成完整 OAuth callback，已拒绝回退到 session/access_token 半成品结果")
+        self.log("⚠️ OAuth token 获取失败，已保留 email/password 账号")
+        return {
+            "email": email,
+            "password": password,
+            "account_id": "",
+            "access_token": "",
+            "refresh_token": "",
+            "id_token": "",
+            "session_token": "",
+            "workspace_id": "",
+            "cookies": "",
+            "profile": {},
+        }
 
     def _retry_oauth_fresh_browser(self, email, password):
         """在全新浏览器 context 里做 Codex OAuth（绕过 add_phone session）。"""
