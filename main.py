@@ -64,6 +64,17 @@ from core.registry import load_all
 from providers.registry import load_all as load_providers
 
 
+def _env_bool(name: str, default: bool = True) -> bool:
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return str(value).strip().lower() not in {"0", "false", "no", "off", "disabled"}
+
+
+def _should_auto_start_solver() -> bool:
+    return _env_bool("AUTO_START_SOLVER", True)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
@@ -76,8 +87,11 @@ async def lifespan(app: FastAPI):
     scheduler.start()
     from services.task_runtime import task_runtime
     task_runtime.start()
-    from services.solver_manager import start_async
-    start_async()
+    if _should_auto_start_solver():
+        from services.solver_manager import start_async
+        start_async()
+    else:
+        print("[Solver] AUTO_START_SOLVER=false，跳过自动启动")
     from core.lifecycle import lifecycle_manager
     lifecycle_manager.start()
     yield

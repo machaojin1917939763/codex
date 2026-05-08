@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import os
 import threading
 import time
 
@@ -24,6 +25,14 @@ class TaskRuntime:
         self._dispatcher: threading.Thread | None = None
         self._workers: dict[str, TaskWorkerState] = {}
         self._lock = threading.Lock()
+
+    @classmethod
+    def from_env(cls) -> "TaskRuntime":
+        return cls(
+            max_parallel_tasks=_env_int("MAX_PARALLEL_TASKS", 3, minimum=1),
+            max_parallel_per_platform=_env_int("MAX_PARALLEL_PER_PLATFORM", 1, minimum=1),
+            poll_interval=_env_float("TASK_RUNTIME_POLL_INTERVAL", 0.5, minimum=0.1),
+        )
 
     def start(self) -> None:
         with self._lock:
@@ -98,4 +107,20 @@ class TaskRuntime:
                 self._workers.pop(task_id, None)
 
 
-task_runtime = TaskRuntime()
+def _env_int(name: str, default: int, *, minimum: int) -> int:
+    try:
+        value = int(str(os.environ.get(name, "")).strip())
+    except Exception:
+        return default
+    return value if value >= minimum else default
+
+
+def _env_float(name: str, default: float, *, minimum: float) -> float:
+    try:
+        value = float(str(os.environ.get(name, "")).strip())
+    except Exception:
+        return default
+    return value if value >= minimum else default
+
+
+task_runtime = TaskRuntime.from_env()

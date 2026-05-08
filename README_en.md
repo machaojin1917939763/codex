@@ -179,12 +179,36 @@ Open `http://localhost:8000` in your browser.
 ## Docker Deployment
 
 ```bash
-docker compose up -d
+git clone https://github.com/machaojin1917939763/codex.git any-auto-register
+cd any-auto-register
+cp .env.example .env
+# Edit .env and set a strong APP_PASSWORD before exposing the service.
+docker compose up -d --build
 ```
 
-Open `http://localhost:8000`. The database is persisted to `./data/`.
+Open `http://SERVER_IP:8000`. The database is persisted to `./data/`.
 
-For headed browser mode, view automation via noVNC at `http://localhost:6080`.
+For server deployments, only expose port `8000` by default. noVNC and the Turnstile Solver bind to `127.0.0.1` unless you change `NOVNC_BIND` or `SOLVER_BIND` in `.env`.
+
+To view headed browser automation remotely, prefer an SSH tunnel:
+
+```bash
+ssh -L 6080:127.0.0.1:6080 root@SERVER_IP
+```
+
+Then open `http://127.0.0.1:6080/vnc.html` locally.
+
+Useful `.env` settings:
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `APP_PASSWORD` | `change-me` | Web login password; change before deployment |
+| `WEB_BIND` | `0.0.0.0` | Web UI/API bind address |
+| `NOVNC_BIND` | `127.0.0.1` | noVNC bind address |
+| `SOLVER_BIND` | `127.0.0.1` | Turnstile Solver bind address |
+| `AUTO_START_SOLVER` | `true` | Start Solver with the backend |
+| `MAX_PARALLEL_TASKS` | `3` | Global task concurrency |
+| `MAX_PARALLEL_PER_PLATFORM` | `1` | Per-platform task concurrency |
 
 ## Mailbox Providers
 

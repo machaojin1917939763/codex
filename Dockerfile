@@ -52,9 +52,12 @@ COPY docker-entrypoint.sh /docker-entrypoint.sh
 RUN chmod +x /docker-entrypoint.sh
 
 # APP_PASSWORD: 运行时通过 -e APP_PASSWORD=xxx 设置
-# 不设置则无密码保护（适用于本地使用）
+# 服务器部署建议必须设置；docker-compose.yml 默认强制要求
 ENV APP_PASSWORD=""
 
 EXPOSE 8000 6080 8889
+
+HEALTHCHECK --interval=30s --timeout=5s --retries=5 \
+  CMD curl -fsS http://localhost:8000/api/health >/dev/null || exit 1
 
 ENTRYPOINT ["/docker-entrypoint.sh"]

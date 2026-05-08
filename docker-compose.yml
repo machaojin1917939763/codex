@@ -2,16 +2,23 @@ services:
   app:
     build: .
     ports:
-      - "8000:8000"   # FastAPI / Web UI
-      - "6080:6080"   # noVNC (headed 浏览器预览)
-      - "8889:8889"   # Turnstile Solver
+      - "${WEB_BIND:-0.0.0.0}:8000:8000"        # FastAPI / Web UI
+      - "${NOVNC_BIND:-127.0.0.1}:6080:6080"    # noVNC 调试入口，默认仅服务器本机可访问
+      - "${SOLVER_BIND:-127.0.0.1}:8889:8889"   # Turnstile Solver，默认仅服务器本机可访问
     environment:
       - DISPLAY=:99
       - ACCOUNT_MANAGER_DATABASE_URL=sqlite:////app/data/account_manager.db
-      # 可选：设置访问密码，不设置则无密码保护
-      # - APP_PASSWORD=changeme
-      # 可选：设置 VNC 密码
-      # - VNC_PASSWORD=changeme
+      - APP_PASSWORD=${APP_PASSWORD:?请在 .env 中设置 APP_PASSWORD}
+      - VNC_PASSWORD=${VNC_PASSWORD:-}
+      - AUTO_START_SOLVER=${AUTO_START_SOLVER:-true}
+      - MAX_PARALLEL_TASKS=${MAX_PARALLEL_TASKS:-3}
+      - MAX_PARALLEL_PER_PLATFORM=${MAX_PARALLEL_PER_PLATFORM:-1}
+      - TASK_RUNTIME_POLL_INTERVAL=${TASK_RUNTIME_POLL_INTERVAL:-0.5}
     volumes:
       - ./data:/app/data   # 持久化 SQLite 数据库
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5

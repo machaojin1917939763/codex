@@ -220,38 +220,13 @@ npm run dev
 
 ## Docker 部署
 
-### 方式一：使用预构建镜像（推荐）
+### 单机服务器部署（推荐）
 
 ```bash
-# 创建目录
-mkdir -p any-auto-register && cd any-auto-register
-
-# 创建 docker-compose.yml
-cat > docker-compose.yml << 'EOF'
-services:
-  app:
-    image: ghcr.io/lxf746/any-auto-register:latest
-    ports:
-      - "8000:8000"   # Web UI
-      - "6080:6080"   # noVNC 可视化浏览器
-      - "8889:8889"   # Turnstile Solver
-    environment:
-      - DISPLAY=:99
-      # - APP_PASSWORD=changeme  # 可选：设置访问密码
-    volumes:
-      - ./data:/app/data   # 持久化数据库
-    restart: unless-stopped
-EOF
-
-# 启动
-docker compose up -d
-```
-
-### 方式二：从源码构建
-
-```bash
-git clone https://github.com/lxf746/any-auto-register.git
-cd any-auto-register/account_manager
+git clone https://github.com/machaojin1917939763/codex.git any-auto-register
+cd any-auto-register
+cp .env.example .env
+# 编辑 .env，至少把 APP_PASSWORD 改成强密码
 docker compose up -d --build
 ```
 
@@ -259,11 +234,31 @@ docker compose up -d --build
 
 | 服务 | 地址 | 说明 |
 |------|------|------|
-| Web UI | `http://localhost:8000` | 主界面 |
-| noVNC | `http://localhost:6080/vnc.html` | 可视化浏览器（headed 模式） |
-| Solver | `http://localhost:8889` | Turnstile 验证码求解器 |
+| Web UI | `http://服务器IP:8000` | 主界面，受 `APP_PASSWORD` 保护 |
+| noVNC | `http://127.0.0.1:6080/vnc.html` | 可视化浏览器调试入口，默认仅服务器本机可访问 |
+| Solver | `http://127.0.0.1:8889` | Turnstile Solver，默认仅服务器本机可访问 |
 
-> 云服务器部署时，请确保安全组/防火墙放行 8000、6080、8889 端口。
+云服务器建议只放行 8000。需要远程查看 noVNC 时，优先使用 SSH 隧道：
+
+```bash
+ssh -L 6080:127.0.0.1:6080 root@服务器IP
+```
+
+然后在本机访问 `http://127.0.0.1:6080/vnc.html`。
+
+### 服务器配置
+
+`.env.example` 提供了服务器部署默认值：
+
+| 变量 | 默认 | 说明 |
+|------|------|------|
+| `APP_PASSWORD` | `change-me` | Web 登录密码，部署前必须修改 |
+| `WEB_BIND` | `0.0.0.0` | Web UI/API 绑定地址 |
+| `NOVNC_BIND` | `127.0.0.1` | noVNC 绑定地址，默认不暴露公网 |
+| `SOLVER_BIND` | `127.0.0.1` | Solver 绑定地址，默认不暴露公网 |
+| `AUTO_START_SOLVER` | `true` | 后端启动时是否自动拉起 Solver |
+| `MAX_PARALLEL_TASKS` | `3` | 全局最多并行任务数 |
+| `MAX_PARALLEL_PER_PLATFORM` | `1` | 单个平台最多并行任务数 |
 
 ### 常用命令
 
